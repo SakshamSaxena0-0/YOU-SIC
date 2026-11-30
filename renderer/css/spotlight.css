@@ -44,7 +44,7 @@ html.glass-brutal .app #library.library .lib-page .tile.lg::before { z-index: -1
 /* the light: the rim lit white, a soft glow and the dot matrix, all shown only round the pointer. It is the
    card's own span.spot-light (made by spotlight.js), over the rim and under the names and the icon. */
 html.glass-brutal .app #library.library .lib-page .tile.lg::after { content: none; } /* the general hover glow */
-html.glass-brutal #library .spot-light {
+html.glass-brutal .spot-light {
   position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   border: var(--sp-rim-w) solid #fff;
   background:
@@ -54,15 +54,24 @@ html.glass-brutal #library .spot-light {
   mask-image: radial-gradient(circle var(--sp-light-r) at var(--mouse-x) var(--mouse-y), #000, rgb(0 0 0 / 0.7) 25%, rgb(0 0 0 / 0.25) 55%, transparent);
   opacity: 0;
 }
-html.glass-brutal #library .spot-light.on { opacity: 1; }
+html.glass-brutal .spot-light.on { opacity: 1; }
 /* while lit, a layer of its own: redrawing the light then redraws nothing round it (the rims, the shadows) */
-html.glass-brutal #library .spot-light:is(.on, .fade) { will-change: transform; }
+html.glass-brutal .spot-light:is(.on, .fade) { will-change: transform; }
 /* a card coming into reach or leaving it needs no fade (the light is already nothing at the edge of its
    reach); when the pointer leaves the library, the lights fade out */
-html.glass-brutal #library .spot-light.fade { transition: opacity 0.4s ease-out; }
+html.glass-brutal .spot-light.fade { transition: opacity 0.4s ease-out; }
 /* a song filled with its cover: the cover is never touched, so only the rims light, over it */
 html.glass-brutal .app #library.library .lib-page .tile.lg.has-art::before { z-index: 3; }
 html.glass-brutal #library .tile.has-art > .spot-light { z-index: 4; background: none; }
+/* everything that lights: its light lies over its own ground and under what is on it (its own stacking
+   context), inside its own shape */
+html.glass-brutal :is(.tile, .nav-row, .row, .gcell, .ly-line, .icon-btn, .btn, .chip, .fchip, .preset-chip, .ctl, .nav-btn, .rail-btn, .tb-btn, .eq-tab, .set-row, .folder-row, .menu-item) { isolation: isolate; }
+html.glass-brutal :is(.ly-line, .rail-btn, .tb-btn, .eq-tab, .set-row, .folder-row, .fchip, .preset-chip) { position: relative; }
+/* the older pointer glow on rows and glass keys would double this one */
+html.glass-brutal :is(.tile, .row)::after { content: none; }
+/* the library's list and the lyrics are rows of text with no outline of their own: there the light is the dots
+   and the glow only, with no lit rim (a rim drew lines between the rows) */
+html.glass-brutal :is(.nav-row, .ly-line) > .spot-light { border-color: transparent; }
 /* other moods draw no light */
 html:not(.glass-brutal) .spot-light { display: none; }
 

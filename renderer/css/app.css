@@ -183,15 +183,37 @@ input { font: inherit; color: inherit; }
   border: 0; border-radius: 0; padding: 0; box-shadow: none; clip-path: none; transform: none; -webkit-box-reflect: none;
   background-position: 50% 38%;
 }
+/* the whole cover, never cut off, however the panels beside it narrow or widen the column: the largest box of
+   the cover's own shape that fits, centred, and the room round it lit by the cover's own edges (.fs-light,
+   fullLight.js), as Whole cover does in full screen. So the cover is the same picture in every layout, and a
+   move between them (a panel, full screen) only moves and scales it. */
+.app.wide #aaWrap .aa-track { container-type: size; }
+.app.wide:not(.full) #aaWrap .aa-img {
+  inset: 0; margin: auto; width: min(100%, 100cqh * var(--fs-ar, 1)); height: min(100%, 100cqw / var(--fs-ar, 1));
+  background-size: 100% 100%; background-position: center; background-repeat: no-repeat; background-color: transparent;
+}
+/* its sides melt into that glow, so the cover lies in its own light rather than being cut out against it */
+.app.wide:not(.full) #aaWrap .aa-img, .app.wide.full.fs-fit #aaWrap .aa-img {
+  --soft: clamp(48px, 8%, 130px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.1) calc(var(--soft) * 0.15), rgba(0, 0, 0, 0.35) calc(var(--soft) * 0.38), rgba(0, 0, 0, 0.68) calc(var(--soft) * 0.62), rgba(0, 0, 0, 0.9) calc(var(--soft) * 0.84), #000 var(--soft), #000 calc(100% - var(--soft)), rgba(0, 0, 0, 0.9) calc(100% - var(--soft) * 0.84), rgba(0, 0, 0, 0.68) calc(100% - var(--soft) * 0.62), rgba(0, 0, 0, 0.35) calc(100% - var(--soft) * 0.38), rgba(0, 0, 0, 0.1) calc(100% - var(--soft) * 0.15), transparent);
+  mask-image: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.1) calc(var(--soft) * 0.15), rgba(0, 0, 0, 0.35) calc(var(--soft) * 0.38), rgba(0, 0, 0, 0.68) calc(var(--soft) * 0.62), rgba(0, 0, 0, 0.9) calc(var(--soft) * 0.84), #000 var(--soft), #000 calc(100% - var(--soft)), rgba(0, 0, 0, 0.9) calc(100% - var(--soft) * 0.84), rgba(0, 0, 0, 0.68) calc(100% - var(--soft) * 0.62), rgba(0, 0, 0, 0.35) calc(100% - var(--soft) * 0.38), rgba(0, 0, 0, 0.1) calc(100% - var(--soft) * 0.15), transparent);
+  /* and its top and bottom a little, where the column is taller than the cover */
+  --mv: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.45) 22px, #000 64px, #000 calc(100% - 230px), rgba(0, 0, 0, 0.62) calc(100% - 175px), rgba(0, 0, 0, 0.2) calc(100% - 120px), rgba(0, 0, 0, 0.04) calc(100% - 60px), transparent);
+  -webkit-mask-image: var(--mh), var(--mv); mask-image: var(--mh), var(--mv);
+  --mh: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.1) calc(var(--soft) * 0.15), rgba(0, 0, 0, 0.35) calc(var(--soft) * 0.38), rgba(0, 0, 0, 0.68) calc(var(--soft) * 0.62), rgba(0, 0, 0, 0.9) calc(var(--soft) * 0.84), #000 var(--soft), #000 calc(100% - var(--soft)), rgba(0, 0, 0, 0.9) calc(100% - var(--soft) * 0.84), rgba(0, 0, 0, 0.68) calc(100% - var(--soft) * 0.62), rgba(0, 0, 0, 0.35) calc(100% - var(--soft) * 0.38), rgba(0, 0, 0, 0.1) calc(100% - var(--soft) * 0.15), transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
 .app.wide #aaWrap .aa-img::before { display: none; }
 .app.wide #aaWrap .aa-img.ph .ico { width: min(22%, 160px); height: min(22%, 160px); }
 .app.wide #aaWrap::before, .app.wide #aaWrap :is(.aa-glow, .cd, .sticker, .spark) { display: none; }
 .app.wide #aaWrap .aa-flip > .aa-back { display: none; }
 .app.wide #aaWrap .aa-scrim {
   display: block; position: absolute; pointer-events: none;
-  background:
-    linear-gradient(0deg, color-mix(in srgb, var(--art-scrim) 94%, transparent), color-mix(in srgb, var(--art-scrim) 82%, transparent) calc(var(--bb, 0px) - 30px),
-      color-mix(in srgb, var(--art-scrim) 45%, transparent) calc(var(--bb, 0px) + 50px), transparent calc(var(--bb, 0px) + 150px));
+  /* shade only round the title and the controls: a soft shadow centred on that group and hugging it, dissolving
+     outwards, not a band across the whole column, so the cover and its light stay bright beside it */
+  background: radial-gradient(ellipse 540px calc(var(--bb, 0px) * 0.5 + 150px) at 50% calc(100% - var(--bb, 0px) * 0.45),
+    color-mix(in srgb, var(--art-scrim) 92%, transparent), color-mix(in srgb, var(--art-scrim) 86%, transparent) 50%,
+    color-mix(in srgb, var(--art-scrim) 60%, transparent) 70%, color-mix(in srgb, var(--art-scrim) 24%, transparent) 88%, transparent);
 }
 /* tap the cover: it dims and the song's details fade in over it */
 .app.wide #aaWrap.info-on .aa-card[data-slot='cur'] { visibility: visible; }
@@ -381,6 +403,8 @@ input { font: inherit; color: inherit; }
 .star { width: 24px; height: 24px; color: rgba(255, 255, 255, 0.25); display: grid; place-items: center; transition: color 0.2s, transform 0.25s var(--spring), filter 0.2s; }
 .star .ico { width: 18px; height: 18px; }
 .star.on { color: var(--accent); filter: drop-shadow(0 0 6px var(--acc-mid)); }
+/* over a cover the empty stars stay legible on light artwork too: a little brighter, with a soft dark halo */
+.app.wide .player .star:not(.on) { color: rgba(255, 255, 255, 0.5); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 6px rgba(0, 0, 0, 0.45)); }
 .star:hover { transform: scale(1.22); color: var(--accent); }
 
 /* seekbar */
@@ -1484,17 +1508,34 @@ html.fx-lite .app:not(.wide) :is(.library, .eq) { background: rgb(14, 14, 18) !i
 .app.wide.full.fs-fit #aaWrap .aa-img {
   inset: 0; margin: auto; width: min(100%, 100cqh * var(--fs-ar, 1)); height: min(100%, 100cqw / var(--fs-ar, 1)); background-color: transparent;
 }
-.app.wide.full #aaWrap > .amb-edge { display: none; }
+.app.wide #aaWrap > .amb-edge { display: none; }
 .fs-light { display: none; }
-.app.wide.full #aaWrap > .fs-light {
+.app.wide #aaWrap > .fs-light {
   display: block; position: absolute; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 0.5s ease;
   inset: calc(-1 * var(--bt, 0px)) calc(-1 * var(--br, 0px)) calc(-1 * var(--bb, 0px)) calc(-1 * var(--bl, 0px));
 }
-.app.wide.full.fs-fit #aaWrap > .fs-light { opacity: 1; }
+/* in the window the light reaches 120px past the column on both sides, under the panels' faded edges, so where
+   a panel meets the cover the same glow runs on beneath it (the cover stays centred in it) */
+.app.wide:not(.full) #aaWrap > .fs-light {
+  left: calc(-1 * var(--bl, 0px) - 120px); right: calc(-1 * var(--br, 0px) - 120px);
+  /* and fades out across that reach, as the panel above it fades in: no edge of its own either */
+  -webkit-mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.6) 50px, #000 120px, #000 calc(100% - 120px), rgb(0 0 0 / 0.6) calc(100% - 50px), transparent);
+  mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.6) 50px, #000 120px, #000 calc(100% - 120px), rgb(0 0 0 / 0.6) calc(100% - 50px), transparent);
+}
+.app.wide:not(.full) #player { overflow: visible; } /* the light reaching under the library (the covers waiting beside the current one stay clipped by .aa-track) */
+/* the stretched-edge light is not used any more: the window's wash (ambient.js) lies under the cover in every layout */
+.app.wide #aaWrap > .fs-light { display: none; }
+/* full screen, Whole cover: the cover is the whole picture, so the room round it is lit by it far more than the
+   window's panels are (they carry text): a light veil instead of the dark one, and the cover fades evenly on all
+   four sides (no deep fade at its foot: there is no dock there to make room for) */
+.app.wide.full.fs-fit #bg { background-color: rgba(0, 0, 0, 0.18); }
+/* the lyrics half over that bright room: a veil that comes in from the cover's side, so the lines keep their contrast */
+.app.wide.full.fs-fit .side { background: linear-gradient(90deg, transparent, rgba(6, 6, 10, 0.42) 160px, rgba(6, 6, 10, 0.5)); }
+.app.wide.full.fs-fit #aaWrap .aa-img { --mv: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.45) 24px, #000 72px, #000 calc(100% - 72px), rgba(0, 0, 0, 0.45) calc(100% - 24px), transparent); }
 .fs-light canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.9s ease; }
 .fs-light canvas.show { opacity: 1; }
 /* tap the cover for the song's details: its light dims with it */
-.app.wide.full.fs-fit #aaWrap.info-on > .fs-light { opacity: 0.42; }
+.app.wide:not(.full) #aaWrap.info-on > .fs-light, .app.wide.full.fs-fit #aaWrap.info-on > .fs-light { opacity: 0.42; }
 /* the pointer goes too while the controls are away */
 .app.full:not(.fs-ui) :is(#aaWrap, #aaWrap *) { cursor: none; }
 /* lyrics: a half of the screen, so larger lines */
@@ -1541,10 +1582,12 @@ html.fx-lite .app:not(.wide) :is(.library, .eq) { background: rgb(14, 14, 18) !i
    it was to where it goes, its shade (fs-scrim) with it, its light (fs-glow, Whole cover, on the way out) fading under it; the library, the side panel, the title, the dock, the corner keys and the title
    bar fade where they stand, above it; the seekbar and the transport glide between the player and the
    control panel, above that; the rest of the page cross-fades below. The names are set only while one runs. */
-html.vt-full #aaTrack { view-transition-name: fs-art; }
+/* the cover itself (not its column): the same whole picture at both ends, so the move needs no cross-fade of two
+   different crops (which showed the cover twice) */
+html.vt-full #aaTrack .aa-card[data-slot='cur'] .aa-img { view-transition-name: fs-art; }
 html.vt-full #aaWrap > .aa-scrim { view-transition-name: fs-scrim; }
-/* on the way in the light starts out hidden under the library and the cover anyway, so it needs no layer of its own */
-html.vt-full.vt-out .app.full.fs-fit #aaWrap > .fs-light { view-transition-name: fs-glow; }
+/* the light round the cover glides with it, under it */
+html.vt-full .app.wide #aaWrap > .fs-light { view-transition-name: fs-glow; }
 html.vt-full .app.wide:not(.full):not([data-screen='eq']) #library { view-transition-name: fs-lib; }
 html.vt-full .app.wide:not(.full)[data-screen='eq'] #eq { view-transition-name: fs-eq; }
 html.vt-full .app.wide.side-on #side { view-transition-name: fs-side; }
@@ -1571,6 +1614,12 @@ html.vt-full::view-transition-old(*), html.vt-full::view-transition-new(*) { wid
    the control panel, the light beside the cover and the shade appear as they end, and the move fades them */
 html.vt-full :is(.fs-panel, .fs-light, .fs-light canvas, .aa-scrim) { transition: none !important; }
 html.vt-full::view-transition-old(fs-art), html.vt-full::view-transition-new(fs-art) { animation-duration: 0.45s; }
+/* the seekbar and the transport are laid out differently in the player and in the control panel: the old row
+   fades out before the new one fades in, so the buttons are never seen twice */
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; } }
+html.vt-full::view-transition-old(fs-seek), html.vt-full::view-transition-old(fs-ctl) { animation: vt-fade-out 0.14s ease-in both; }
+html.vt-full::view-transition-new(fs-seek), html.vt-full::view-transition-new(fs-ctl) { animation: vt-fade-in 0.26s 0.12s ease-out both; }
 /* the page behind the moving pieces changes at once, underneath them: a full-screen cross-fade there would
    cost the graphics card two more full-screen layers on every frame for almost nothing to see */
 html.vt-full::view-transition-old(root) { display: none; }

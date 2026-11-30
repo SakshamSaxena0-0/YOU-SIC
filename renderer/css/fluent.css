@@ -49,6 +49,58 @@ html:not(.glass-brutal) .app.wide .rail { background: linear-gradient(180deg, rg
 
 /* the panel folded away: only the rail is left, and the player takes the room */
 .app.wide.nav-min :is(#library, #eq) { visibility: hidden; opacity: 0; pointer-events: none; transform: translateX(-24px); }
+/* Opening and folding a panel is one motion, the real layout moving (no snapshots): the panel slides out from
+   under the rail (or in from the right edge) like a drawer, and the player's edge travels with it, the same
+   distance on the same curve in the same time, so the cover and its light, worked out again on every frame,
+   glide with them. The drawer stays solid: it is out of sight under the rail or past the edge when it ends. */
+/* the curve is symmetric (ease in and out): the slide is seen the whole way and settles gently, instead of
+   most of it going by in two frames and the rest creeping in */
+.app.wide:not(.full) :is(#library, #eq), .app.wide:not(.full) #player, .app.wide .side { --pane-t: 0.5s; --pane-ease: cubic-bezier(0.65, 0, 0.35, 1); }
+.app.wide:not(.full) #library { transition: transform var(--pane-t) var(--pane-ease), opacity 0.3s ease, visibility 0s linear 0s; }
+.app.wide:not(.full).nav-min #library { transform: translateX(-100%); opacity: 1; transition: transform var(--pane-t) var(--pane-ease), opacity 0.3s ease, visibility 0s linear var(--pane-t); }
+.app.wide:not(.full) #player { transition: left var(--pane-t) var(--pane-ease), padding var(--pane-t) var(--pane-ease), transform var(--pane-t) var(--pane-ease), opacity 0.45s ease; }
+.app.wide:not(.full) .side { transition: transform var(--pane-t) var(--pane-ease), visibility 0s linear 0s; }
+.app.wide:not(.full):not(.side-on) .side { opacity: 1; transition: transform var(--pane-t) var(--pane-ease), visibility 0s linear var(--pane-t); }
+/* What is inside the drawer moves on its own, so the edge it slides under never slices through its words.
+   Closing: the contents fade and drift left at once, the rows a beat apart from the top, and are gone before
+   the drawer has gone a third of the way. Opening: the drawer comes in first, then the rows drift in one after
+   another (a short cascade) as it settles. */
+@keyframes rail-label-in { from { opacity: 0; translate: -10px 0; } }
+.app.wide #library .nav-list > :nth-child(1) { --i: 0; }
+.app.wide #library .nav-list > :nth-child(2) { --i: 1; }
+.app.wide #library .nav-list > :nth-child(3) { --i: 2; }
+.app.wide #library .nav-list > :nth-child(4) { --i: 3; }
+.app.wide #library .nav-list > :nth-child(5) { --i: 4; }
+.app.wide #library .nav-list > :nth-child(6) { --i: 5; }
+.app.wide #library .nav-list > :nth-child(7) { --i: 6; }
+.app.wide #library .nav-list > :nth-child(8) { --i: 7; }
+.app.wide #library .nav-list > :nth-child(9) { --i: 8; }
+.app.wide #library .nav-list > :nth-child(10) { --i: 9; }
+.app.wide #library .nav-list > :nth-child(11) { --i: 10; }
+.app.wide #library .nav-list > :nth-child(12) { --i: 11; }
+.app.wide #library .nav-list > :nth-child(13) { --i: 12; }
+.app.wide #library .nav-list > :nth-child(14) { --i: 13; }
+.app.wide #library .nav-list > :nth-child(15) { --i: 14; }
+.app.wide #library .nav-list > :nth-child(16) { --i: 15; }
+.app.wide #library .nav-list > :nth-child(17) { --i: 16; }
+.app.wide #library .nav-list > :nth-child(18) { --i: 17; }
+.app.wide #library .nav-list > :nth-child(19) { --i: 18; }
+.app.wide #library .nav-list > :nth-child(20) { --i: 19; }
+.app.wide #library .nav-list > :nth-child(21) { --i: 20; }
+.app.wide #library .nav-list > :nth-child(22) { --i: 21; }
+.app.wide #library .nav-list > :nth-child(23) { --i: 22; }
+.app.wide #library .nav-list > :nth-child(24) { --i: 23; }
+.app.wide:not(.full) #library :is(.lib-header, .nav-list > *, .scroller > :not(.nav-list)),
+.app.wide:not(.full) #library:not(.at-root) .lib-pages {
+  transition: opacity 0.3s cubic-bezier(0.2, 0, 0, 1) calc(0.28s + var(--i, 0) * 0.011s), translate 0.42s cubic-bezier(0.2, 0, 0, 1) calc(0.24s + var(--i, 0) * 0.011s), background 0.15s ease, color 0.15s ease;
+}
+.app.wide:not(.full).nav-min #library :is(.lib-header, .nav-list > *, .scroller > :not(.nav-list)),
+.app.wide:not(.full).nav-min #library:not(.at-root) .lib-pages {
+  opacity: 0; translate: -26px 0;
+  transition: opacity 0.14s ease-in calc(var(--i, 0) * 0.006s), translate 0.2s cubic-bezier(0.4, 0, 1, 1) calc(var(--i, 0) * 0.006s), background 0.15s ease, color 0.15s ease;
+}
+/* the Settings row's name, when the panel opens: it drifts in after the drawer, like the rows */
+.app.wide:not(.full):not(.nav-min) .rail-label { animation: rail-label-in 0.36s cubic-bezier(0.2, 0, 0, 1) 0.22s both; }
 /* room at the panel's foot for the Settings row */
 .app.wide #library .lib-pages { margin-bottom: 56px; }
 .app.wide #eq { padding-bottom: 56px; }
@@ -95,24 +147,56 @@ html .app.wide:not(.full) .side .ly-line.active { color: #fff; font-weight: 600;
 /* the whole cover, blurred (ambient.js bleed), over the mood's dark ground */
 html.seamless .app.wide .amb-full { z-index: 0; background: var(--br-coal); }
 html.seamless.glass-window .app.wide .amb-full { background: var(--br-panel); }
-.amb-full canvas.show { opacity: 0.62; }
+.amb-full canvas.show { opacity: 0.78; }
+/* In the window the colour comes from ONE light: the cover blurred over the whole window (.amb-full). The panels
+   are the same dark glass over it and the cover sits in it, so every edge is the same soft fall-off. The lights
+   that used to lie in each panel and beside the cover (stretched columns, with a grain over them) are not shown:
+   they were stacking into streaks and muddy patches where they overlapped. */
+html.seamless .app.wide:not(.full) :is(.amb-l, .amb-r, .amb-edge) { display: none; }
 /* and the cover's edge light flows on over the panes' cards, from the cover's side across to the far one
    (ambient.js paint: toned so it colours the cards without fogging their text) */
 html.seamless .app.wide:not(.full) :is(.amb-l, .amb-r) canvas.show { opacity: 0.6; }
-html.seamless .app.wide.full .amb-full { display: none; }
+/* full screen: Fill screen is all cover; Whole cover lies in the same light as the window (the cover continued
+   past its edges, blurred), its edges melting into it */
+html.seamless .app.wide.full:not(.fs-fit) .amb-full { display: none; }
+html.seamless .app.wide.full.fs-fit .amb-full canvas.show { opacity: 1; filter: brightness(1.75) saturate(1.15); }
 html.glass-brutal .app.wide:not(.full) :is(#player > .bg, #library, #eq) { background: none; }
 html.glass-brutal .app.wide:not(.full) :is(.lib-header, .side-header) { background: none; box-shadow: none; }
 /* the panes: acrylic cards (a low dark tint, a hairline rim), with the colours showing through */
 html.glass-brutal .app.wide:not(.full) :is(#library, #eq, #side)::before {
   content: ''; position: absolute; z-index: -1; pointer-events: none; border-radius: 12px;
   inset: calc(var(--tb) - 4px) 0 8px 2px;
-  background: rgb(18 18 18 / 0.55);
+  background: rgb(14 12 18 / 0.46); /* dark glass, thin enough that the cover's light colours it */
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 12px 40px -14px rgb(0 0 0 / 0.55);
 }
 html.glass-brutal .app.wide:not(.full) #side::before { inset: calc(var(--tb) - 4px) 8px 8px 0; }
+/* no hard edge where a pane meets its neighbour. The library's light and card fade in from its left edge, so the
+   rail and the panel run into each other instead of meeting at a line; the lyrics panel's card feathers into
+   the cover's light on its left the same way */
+html.glass-brutal .app.wide:not(.full) #library::before, html.glass-brutal .app.wide:not(.full) #library > .amb {
+  /* faded in from the rail on the left, and out into the cover's light on the right (the cover's column glows on
+     under the panel's edge: .fs-light reaches past it), so neither side of the panel is a line */
+  --pane-fade: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.45) 22px, rgb(0 0 0 / 0.85) 52px, #000 84px,
+    #000 calc(100% - 120px), rgb(0 0 0 / 0.8) calc(100% - 78px), rgb(0 0 0 / 0.4) calc(100% - 36px), transparent);
+  --pane-fade-v: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.6) 18px, #000 48px, #000 calc(100% - 48px), rgb(0 0 0 / 0.6) calc(100% - 18px), transparent);
+  -webkit-mask-image: var(--pane-fade), var(--pane-fade-v); mask-image: var(--pane-fade), var(--pane-fade-v);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+html.glass-brutal .app.wide:not(.full) #library { box-shadow: none; }
+html.glass-brutal .app.wide:not(.full) :is(#library, #side)::before { border-radius: 0; box-shadow: none; }
+html.glass-brutal .app.wide:not(.full) #side::before, html.glass-brutal .app.wide:not(.full) #side > .amb {
+  /* in from the cover on the left, and out at the window's edge on the right, the top and the foot */
+  --pane-fade: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.4) 36px, rgb(0 0 0 / 0.8) 78px, #000 120px,
+    #000 calc(100% - 48px), rgb(0 0 0 / 0.6) calc(100% - 18px), transparent);
+  --pane-fade-v: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.6) 18px, #000 48px, #000 calc(100% - 48px), rgb(0 0 0 / 0.6) calc(100% - 18px), transparent);
+  -webkit-mask-image: var(--pane-fade), var(--pane-fade-v); mask-image: var(--pane-fade), var(--pane-fade-v);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+html.glass-brutal .app.wide:not(.full) .side { box-shadow: none; }
 
 /* ---------- a pane folding or opening (App._paneMorph): a view transition, like full screen ---------- */
-html.vt-pane #aaTrack { view-transition-name: fs-art; }
+html.vt-pane #aaTrack .aa-card[data-slot='cur'] .aa-img { view-transition-name: fs-art; }
+html.vt-pane .app.wide #aaWrap > .fs-light { view-transition-name: fs-glow; }
 html.vt-pane #aaWrap > .aa-scrim { view-transition-name: fs-scrim; }
 html.vt-pane .app.wide:not([data-screen='eq']) #library { view-transition-name: fs-lib; }
 html.vt-pane .app.wide[data-screen='eq'] #eq { view-transition-name: fs-eq; }
@@ -123,6 +207,7 @@ html.vt-pane #player > .seek { view-transition-name: fs-seek; }
 html.vt-pane #player > .controls { view-transition-name: fs-ctl; }
 html.vt-pane::view-transition-group(*) { z-index: 4; transform-origin: 0 0; animation-duration: 0.55s; animation-timing-function: var(--ease); }
 html.vt-pane::view-transition-group(root) { z-index: 0; }
+html.vt-pane::view-transition-group(fs-glow) { z-index: 1; }
 html.vt-pane::view-transition-group(fs-art) { z-index: 1; }
 html.vt-pane::view-transition-group(fs-scrim) { z-index: 2; }
 html.vt-pane::view-transition-old(*), html.vt-pane::view-transition-new(*) { animation-duration: 0.3s; width: 100%; height: 100%; object-fit: fill; }

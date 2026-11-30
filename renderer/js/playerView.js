@@ -18,7 +18,7 @@ export class PlayerView {
     this.bgFlip = 0;
     this.ambient = new Ambient([[$('#library'), 'l'], [$('#eq'), 'l'], [$('#side'), 'r']], $('#aaWrap'), $('#aaTrack'), $('#stage'));
     // full screen: the cover fits the screen, lit around by its own edges
-    this.fsLight = new FullLight($('#fsLight'), () => app.full);
+    this.fsLight = new FullLight($('#fsLight'), () => app.full, () => false); // the wide layout always shows the whole cover in its light
     this.lastPrev = null; this.lastNext = null;
     this.cards = {
       prev: $('[data-slot=prev]'), cur: $('[data-slot=cur]'), next: $('[data-slot=next]'),
@@ -169,7 +169,21 @@ export class PlayerView {
   _bindArt() {
     const wrap = $('#aaWrap');
     this._setX(0);
-    new ResizeObserver(() => { this._bleed(); this._setX(this.x || 0); }).observe(wrap);
+    // the column round #aaWrap as well: its content stops growing at --cmax, so folding the library can widen
+    // the column without #aaWrap changing size, and the cover's reach (--bl, --br) has to be measured again
+    const refit = new ResizeObserver(() => { this._bleed(); this._setX(this.x || 0); });
+    refit.observe(wrap);
+    refit.observe($('#player'));
+    // and on every frame while the layout moves (a panel sliding in or out, css --pane-t): the player keeps its
+    // size while its padding glides and the side panel slides, so neither of the above notices, and the cover
+    // and its light have to follow the panel's edge frame by frame
+    let until = 0, raf = 0;
+    const follow = () => {
+      this._bleed(); this._setX(this.x || 0);
+      raf = performance.now() < until ? requestAnimationFrame(follow) : 0;
+    };
+    new MutationObserver(() => { until = performance.now() + 650; if (!raf) raf = requestAnimationFrame(follow); })
+      .observe($('#app'), { attributes: true, attributeFilter: ['class'] });
     $('#side').addEventListener('transitionend', (e) => { if (e.target.id === 'side') { this._bleed(); this._setX(this.x || 0); } });
     let sx, sy, st, axis = null, id = null, lastX, lastT, vx = 0;
     wrap.addEventListener('pointerdown', (e) => {

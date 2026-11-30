@@ -13,6 +13,10 @@ import { liquidAll, watchLiquid, refreshLiquid } from './liquidGlass.js';
 import { MiniLink } from './miniLink.js';
 import { Spotlight } from './spotlight.js';
 
+// the cursor spotlight (js/spotlight.js): the regions that light on their own, and what in them lights
+const SPOT_SCOPES = '#library .lib-page, #library, #side, #player, .rail, #eq, #sheet, #ctx, #volPop, .titlebar';
+const SPOT_CARDS = '.tile, .nav-row, .row, .gcell, .ly-line, .icon-btn, .btn, .chip, .fchip, .preset-chip, .ctl, .nav-btn, .rail-btn, .tb-btn, .eq-tab, .set-row, .folder-row, .menu-item';
+
 // A soft spring (damping 0.92, 0.7 s): it sets off quickly and settles without a bounce. Used for the moves of
 // the view transitions (App._vtMoves).
 const SPRING = 'linear(0, 0.0194, 0.0683, 0.1355, 0.2127, 0.2938, 0.3747, 0.4524, 0.5252, 0.5919, 0.6522, 0.7058, 0.7529, 0.794, 0.8294, 0.8596, 0.8853, 0.907, 0.925, 0.9401, 0.9525, 0.9626, 0.9709, 0.9776, 0.9829, 0.9872, 0.9905, 0.9932, 0.9952, 0.9968, 0.9979, 0.9988, 0.9994, 0.9999, 1.0002, 1.0004, 1.0005, 1.0006, 1.0006, 1.0006, 1)';
@@ -184,13 +188,11 @@ class App {
   // their new places on the graphics card instead of the columns being laid out again on every frame.
   // dir names the pane and the way it goes (vt-fold-l, vt-open-l, vt-fold-r, vt-open-r: css/fluent.css).
   _paneMorph(change, dir) {
-    if (this.narrow || this.full) return change();
-    const html = document.documentElement;
-    const done = () => { html.classList.remove(dir); this._animateAgain(); };
-    this.root.classList.add('no-anim');
-    html.classList.add(dir);
-    this._viewMorph('vt-pane', change);
-    if (this._vt && this._vtCls === 'vt-pane') this._vt.finished.finally(done); else done();
+    // the panes now move as real layout, on css transitions (css/fluent.css, --pane-t): the panel slides and the
+    // player's edge travels with it, and the cover and its light are worked out again on every frame. (A view
+    // transition here froze the page into pictures: the ground under them jumped to the new layout at once and
+    // the cover's light cross-faded between two shapes, which showed as strips and a snap at the end.)
+    change();
   }
 
   // the dock's lyrics and visualization keys: a morph only when the right-hand panel comes or goes
@@ -636,7 +638,12 @@ class App {
     }, { passive: true });
     // Brutal mood: a dot-matrix light round the pointer on the library's buttons, their rims catching it
     // (js/spotlight.js, css/spotlight.css)
-    this.spotlight = new Spotlight($('#library'), { scope: '.lib-page', card: '.tile', reach: 130, enabled: () => this.brutal });
+    // on everything you can press, not only the library's cards: rows, lyrics, the player's keys and dock, the
+    // rail, the equalizer, Settings, menus and the title bar. Each region lights on its own (the one under the
+    // pointer), as each library page does
+    this.spotlight = new Spotlight(document.body, {
+      scope: SPOT_SCOPES, card: SPOT_CARDS, reach: 130, enabled: () => this.brutal,
+    });
   }
 
   _applyGlassWindow() {

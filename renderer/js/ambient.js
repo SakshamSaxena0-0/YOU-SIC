@@ -145,19 +145,44 @@ function paint(c, col, side, kind, g) {
 // title bar, the panes and the cover's own column), so the cover's colours run through everything. Tiny
 // and blurred once per song; the browser stretches it (no blur filter on screen). Drawn on a canvas with
 // room round it, then cut to size, so the blur doesn't darken its edges.
-function bleed(c, img) {
-  const w = 72, h = 42, pad = 12;
+function bleed(c, img, g) {
+  // The window's one light: the cover blurred where it really sits (the whole cover, fitted in its column, as
+  // css shows it) and carried on past its edges by mirrored copies of itself, so the colour beside every panel
+  // is the colour at that edge of the cover, with nothing stretched into streaks. Small (160x90) and blurred
+  // hard, it stretches over the window as one smooth field.
+  const w = 160, h = 90, pad = 30;
   const [iw, ih] = dims(img);
   if (!iw || !ih) return false;
   const big = document.createElement('canvas');
   big.width = w + 2 * pad; big.height = h + 2 * pad;
   const b = ctx(big);
-  const s = Math.max(big.width / iw, big.height / ih);
-  b.filter = 'blur(4px)';
-  b.drawImage(img, (big.width - iw * s) / 2, (big.height - ih * s) * 0.38, iw * s, ih * s);
+  const sx = w / (g.sw || 1), sy = h / (g.sh || 1);
+  // the cover's box in the window (css: the largest box of its shape that fits the column, centred)
+  const ar = iw / ih, tw = g.w || g.sw, th = g.h || g.sh;
+  const cw = Math.min(tw, th * ar), ch = cw / ar;
+  const x0 = pad + ((g.x || 0) + (tw - cw) / 2) * sx, y0 = pad + ((g.y || 0) + (th - ch) / 2) * sy;
+  const dw = Math.max(1, cw * sx), dh = Math.max(1, ch * sy);
+  const tile = document.createElement('canvas');
+  tile.width = Math.max(1, Math.round(dw)); tile.height = Math.max(1, Math.round(dh));
+  ctx(tile).drawImage(img, 0, 0, tile.width, tile.height);
+  // mirrored copies out to every side: a copy flipped across each edge matches the cover at that edge
+  const tx = tile.width, ty = tile.height;
+  for (let j = -3; j <= 3; j++) for (let i = -4; i <= 4; i++) {
+    const fx = i % 2 !== 0, fy = j % 2 !== 0;
+    b.save();
+    b.translate(x0 + i * dw + (fx ? dw : 0), y0 + j * dh + (fy ? dh : 0));
+    b.scale(fx ? -dw / tx : dw / tx, fy ? -dh / ty : dh / ty);
+    b.drawImage(tile, 0, 0);
+    b.restore();
+  }
+  const soft = document.createElement('canvas');
+  soft.width = big.width; soft.height = big.height;
+  const sc = ctx(soft);
+  sc.filter = 'blur(9px)';
+  sc.drawImage(big, 0, 0);
   c.width = w; c.height = h;
   const x = ctx(c);
-  x.drawImage(big, pad, pad, w, h, 0, 0, w, h);
+  x.drawImage(soft, pad, pad, w, h, 0, 0, w, h);
   tone(x, w, h, PANE_SAT, WASH_MAXY);
   return true;
 }
@@ -192,7 +217,11 @@ export class Ambient {
       tb: css(document.documentElement, '--tb'), bb: this.wrap ? css(this.wrap, '--bb') : 0,
       band: 0, // a band over the plate (no theme has one now)
     };
-    g.key = [g.w, g.h, g.f, g.tb, g.bb, g.band].map(Math.round).join();
+    // where the cover's column lies in the window (the wash is drawn to line up with it)
+    const st = this.pieces.find((p) => p.kind === 'full')?.box, tr = t?.getBoundingClientRect(), sr = st?.getBoundingClientRect();
+    g.x = tr && sr ? tr.left - sr.left : 0; g.y = tr && sr ? tr.top - sr.top : 0;
+    g.sw = sr?.width || innerWidth; g.sh = sr?.height || innerHeight;
+    g.key = [g.w, g.h, g.f, g.tb, g.bb, g.band, g.x, g.y, g.sw, g.sh].map(Math.round).join();
     return g;
   }
 
@@ -235,7 +264,7 @@ export class Ambient {
       const reuse = inPlace && prev?.isConnected;
       const c = reuse ? prev : document.createElement('canvas');
       let ok = false;
-      if (p.kind === 'full') ok = !!im && bleed(c, im);
+      if (p.kind === 'full') ok = !!im && bleed(c, im, g);
       else if (cols[p.side]) { paint(c, cols[p.side], p.side, p.kind, g); ok = true; }
       if (reuse) { if (!ok) { c.classList.remove('show'); p.cur = null; } continue; }
       if (prev) {

@@ -15,6 +15,13 @@ export class LyricsView {
     this.userScrollUntil = 0;
     this.player.addEventListener('track', () => { if (this.open) this.load(); });
     this.scroll.addEventListener('wheel', () => (this.userScrollUntil = performance.now() + 3500), { passive: true });
+    // the panel changing size (full screen in or out, the window resized) re-flows the lines: the current one
+    // is put back in the middle at once, so the next line change doesn't race through the whole song to it
+    new ResizeObserver(() => {
+      const el = this.lineEls?.[this.cur];
+      if (!this.open || !el || performance.now() < this.userScrollUntil) return;
+      this.scroll.scrollTo({ top: el.offsetTop - this.scroll.clientHeight / 2 + el.offsetHeight / 2, behavior: 'instant' });
+    }).observe(this.scroll);
     this.scroll.addEventListener('click', (e) => {
       const l = e.target.closest('.ly-line');
       if (l && l.dataset.t) this.engine.seek(+l.dataset.t);

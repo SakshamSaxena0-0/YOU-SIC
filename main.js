@@ -7,6 +7,11 @@ const crypto = require('crypto');
 const { Readable } = require('stream');
 const { execFile } = require('child_process');
 
+// Laptops with two graphics chips: draw on the dedicated one (NVIDIA / AMD discrete), not the power-saving
+// integrated one. Chromium picks the high-performance adapter itself (DXGI), so this works without anyone
+// changing Windows' Graphics settings. Must be set before the app is ready.
+app.commandLine.appendSwitch('force_high_performance_gpu');
+
 const ROOT = __dirname;
 const AUDIO_EXT = new Set(['.mp3', '.flac', '.m4a', '.aac', '.ogg', '.oga', '.opus', '.wav', '.webm', '.mp4', '.weba']);
 const COVER_NAMES = ['cover', 'folder', 'front', 'album', 'albumart', 'albumartsmall'];

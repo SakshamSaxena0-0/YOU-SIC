@@ -626,15 +626,25 @@ class App {
     // dock indicator slides to the active nav button
     new MutationObserver(() => this._navInk()).observe($('#plNav'), { subtree: true, attributes: true, attributeFilter: ['class'] });
     requestAnimationFrame(() => this._navInk());
-    // cursor-following spotlight on cards, rows and glass buttons
-    addEventListener('pointermove', (e) => {
+    // cursor-following spotlight on cards, rows and glass buttons. At most once a frame, in the frame's own
+    // callback: a gaming mouse reports up to 1000 times a second, and reading a box in the event itself made
+    // the page lay itself out again for each of them
+    let pe = null, peRaf = 0;
+    const light = () => {
+      peRaf = 0;
+      const e = pe;
       const el = e.target.closest && e.target.closest('.tile, .row, .gcell, .lg');
       // (the library's buttons in the Brutal mood have the spotlight below instead: restyling a button on
       // every move is what that avoids)
-      if (!el || this.brutal && el.classList.contains('tile') && el.closest('#library')) return;
+      if (!el || !el.isConnected || this.brutal && el.classList.contains('tile') && el.closest('#library')) return;
       const r = el.getBoundingClientRect();
-      el.style.setProperty('--mx', `${e.clientX - r.left}px`);
-      el.style.setProperty('--my', `${e.clientY - r.top}px`);
+      el.style.setProperty('--mx', `${Math.round(e.clientX - r.left)}px`);
+      el.style.setProperty('--my', `${Math.round(e.clientY - r.top)}px`);
+    };
+    addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      pe = e;
+      if (!peRaf) peRaf = requestAnimationFrame(light);
     }, { passive: true });
     // Brutal mood: a dot-matrix light round the pointer on the library's buttons, their rims catching it
     // (js/spotlight.js, css/spotlight.css)
@@ -748,13 +758,19 @@ class App {
   // The volume bar goes right of the transport (which stays centred), its end in line with the seekbar's,
   // when the row leaves it room for the speaker and a 64 px slider (the number goes first when it's tight);
   // otherwise it takes a row of its own under the transport.
+  // (Called on every frame while a panel slides, as the row changes width: when the bar keeps its place and
+  // width, which is most of the time, nothing is written and nothing is laid out again.)
   _fitVolBar() {
     const row = $('.controls'), end = $('#btnRepeat'), bar = $('#volBar');
     const room = row.clientWidth - 24 - (end.offsetLeft + end.offsetWidth) - 18;
     const inline = room >= 110;
+    const width = inline ? `${Math.round(Math.min(room, 200))}px` : '';
+    const theme = document.documentElement.className;
+    if (this._volFit && this._volFit.inline === inline && this._volFit.width === width && this._volFit.theme === theme) return;
+    this._volFit = { inline, width, theme };
     this.root.classList.toggle('vol-inline', inline);
     this.root.classList.toggle('vol-row', !inline);
-    bar.style.width = inline ? `${Math.min(room, 200)}px` : '';
+    bar.style.width = width;
     bar.classList.remove('no-val');
     if (inline && $('#vbRange').offsetWidth < 64) bar.classList.add('no-val');
   }

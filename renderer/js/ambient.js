@@ -145,6 +145,15 @@ function paint(c, col, side, kind, g) {
 // title bar, the panes and the cover's own column), so the cover's colours run through everything. Tiny
 // and blurred once per song; the browser stretches it (no blur filter on screen). Drawn on a canvas with
 // room round it, then cut to size, so the blur doesn't darken its edges.
+// Scratch canvases for bleed(), kept between calls: while a panel slides it is painted again on every frame,
+// and three new canvases a frame were garbage for the collector to sweep up mid-animation (a visible hitch).
+const scratch = {};
+const pad1 = (k, w, h) => {
+  const c = scratch[k] || (scratch[k] = document.createElement('canvas'));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else ctx(c).clearRect(0, 0, w, h);
+  return c;
+};
+
 function bleed(c, img, g) {
   // The window's one light: the cover blurred where it really sits (the whole cover, fitted in its column, as
   // css shows it) and carried on past its edges by mirrored copies of itself, so the colour beside every panel
@@ -153,8 +162,7 @@ function bleed(c, img, g) {
   const w = 160, h = 90, pad = 30;
   const [iw, ih] = dims(img);
   if (!iw || !ih) return false;
-  const big = document.createElement('canvas');
-  big.width = w + 2 * pad; big.height = h + 2 * pad;
+  const big = pad1('big', w + 2 * pad, h + 2 * pad);
   const b = ctx(big);
   const sx = w / (g.sw || 1), sy = h / (g.sh || 1);
   // the cover's box in the window (css: the largest box of its shape that fits the column, centred)
@@ -162,8 +170,7 @@ function bleed(c, img, g) {
   const cw = Math.min(tw, th * ar), ch = cw / ar;
   const x0 = pad + ((g.x || 0) + (tw - cw) / 2) * sx, y0 = pad + ((g.y || 0) + (th - ch) / 2) * sy;
   const dw = Math.max(1, cw * sx), dh = Math.max(1, ch * sy);
-  const tile = document.createElement('canvas');
-  tile.width = Math.max(1, Math.round(dw)); tile.height = Math.max(1, Math.round(dh));
+  const tile = pad1('tile', Math.max(1, Math.round(dw)), Math.max(1, Math.round(dh)));
   ctx(tile).drawImage(img, 0, 0, tile.width, tile.height);
   // mirrored copies out to every side: a copy flipped across each edge matches the cover at that edge
   const tx = tile.width, ty = tile.height;
@@ -175,11 +182,11 @@ function bleed(c, img, g) {
     b.drawImage(tile, 0, 0);
     b.restore();
   }
-  const soft = document.createElement('canvas');
-  soft.width = big.width; soft.height = big.height;
+  const soft = pad1('soft', big.width, big.height);
   const sc = ctx(soft);
   sc.filter = 'blur(9px)';
   sc.drawImage(big, 0, 0);
+  sc.filter = 'none';
   c.width = w; c.height = h;
   const x = ctx(c);
   x.drawImage(soft, pad, pad, w, h, 0, 0, w, h);
@@ -221,7 +228,11 @@ export class Ambient {
     const st = this.pieces.find((p) => p.kind === 'full')?.box, tr = t?.getBoundingClientRect(), sr = st?.getBoundingClientRect();
     g.x = tr && sr ? tr.left - sr.left : 0; g.y = tr && sr ? tr.top - sr.top : 0;
     g.sw = sr?.width || innerWidth; g.sh = sr?.height || innerHeight;
-    g.key = [g.w, g.h, g.f, g.tb, g.bb, g.band, g.x, g.y, g.sw, g.sh].map(Math.round).join();
+    // which pieces are on screen at all: the stylesheet hides most of them in most layouts (seamless.css,
+    // fluent.css), and a hidden piece isn't painted. It is part of the key, so a piece that comes into view
+    // (another layout) is painted then.
+    g.vis = this.pieces.map((p) => (p.box.getClientRects().length ? 1 : 0));
+    g.key = [g.w, g.h, g.f, g.tb, g.bb, g.band, g.x, g.y, g.sw, g.sh].map(Math.round).join() + '|' + g.vis.join('');
     return g;
   }
 
@@ -244,8 +255,18 @@ export class Ambient {
       this._afterVt = true;
       clearTimeout(this._refit); this._refit = setTimeout(() => this.refit(), 150); return;
     }
+    // While the layout moves (a panel sliding: called on every frame), the light follows at most every 40 ms, and
+    // once more when the move ends. It is the cover blurred across the whole window, so a step a few frames apart
+    // can't be seen; repainting it on every frame changed the ground under the whole window each frame, and every
+    // glass button over it had to bend its backdrop again.
+    const now = performance.now(), since = now - (this._paintT || 0);
+    if (since < 40) {
+      if (!this._refitT) this._refitT = setTimeout(() => { this._refitT = 0; this.refit(); }, 40 - since);
+      return;
+    }
     const g = this._geom();
     if (g.key === this.key || !g.w) return;
+    this._paintT = now;
     const fade = this._afterVt; this._afterVt = false;
     this._show(this.seq, this.img, !fade);
   }
@@ -257,10 +278,17 @@ export class Ambient {
     this.img = im;
     const g = this._geom();
     this.key = g.key;
-    const cols = im ? { l: column(im, 'l', g), r: column(im, 'r', g) } : {};
+    // the edge columns only for the sides that have a piece on screen that uses them
+    const want = (side) => this.pieces.some((p, i) => g.vis[i] && p.kind !== 'full' && p.side === side);
+    const cols = im ? { l: want('l') && column(im, 'l', g), r: want('r') && column(im, 'r', g) } : {};
     const made = [];
-    for (const p of this.pieces) {
+    for (const [i, p] of this.pieces.entries()) {
       const prev = p.cur;
+      // out of sight: nothing painted, and whatever it showed goes (it would be stale when it comes back)
+      if (!g.vis[i]) {
+        if (prev) { prev.remove(); p.cur = null; }
+        continue;
+      }
       const reuse = inPlace && prev?.isConnected;
       const c = reuse ? prev : document.createElement('canvas');
       let ok = false;

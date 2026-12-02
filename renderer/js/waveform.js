@@ -80,7 +80,13 @@ export class Waveform {
   // (bars morphing, dragging, hover, the playhead crossing a pixel), so an idle player costs nothing.
   invalidate() {
     if (this._raf) return;
-    this._raf = requestAnimationFrame(() => { this._raf = 0; if (this._draw()) this.invalidate(); });
+    this._raf = requestAnimationFrame((now) => {
+      this._raf = 0;
+      // the bars morph by time, not by frame: the same speed at 60 and 144 Hz, and a late frame catches up
+      const dt = this._t ? Math.min(0.1, (now - this._t) / 1000) : 1 / 60;
+      this._t = now;
+      if (this._draw(dt)) this.invalidate(); else this._t = 0;
+    });
   }
 
   // Called by the player's progress ticker: redraw only when the playhead has moved a whole device pixel.
@@ -106,12 +112,17 @@ export class Waveform {
     this.invalidate();
     if (!this.enabled) { this.target = new Float32Array(BARS).fill(0.18); return; }
     const id = track.id;
-    setTimeout(() => {
+    // The real peaks are read once the song change's own motion (the cover's slide, the light's fade, ~0.8 s)
+    // is over, and in a moment the page is idle: reading them is a loop over the whole song on the main thread,
+    // and in the middle of those animations it showed as a dropped frame. A cached song's peaks come at once.
+    const go = () => {
       if (this.trackId !== id) return;
       computePeaks(track).then((p) => { if (this.trackId === id) { this.target = p; this.invalidate(); } }).catch(() => {
         if (this.trackId === id) { this.target = fakePeaks(id); this.invalidate(); }
       });
-    }, 350);
+    };
+    if (peakCache.has(id)) return go();
+    setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1200 }) : go()), 650);
   }
 
   setAccent(rgb) { this.accent = rgb; this.invalidate(); }
@@ -166,14 +177,15 @@ export class Waveform {
   }
 
   // Returns true while the bars are still morphing (needs another frame).
-  _draw() {
+  _draw(dt = 1 / 60) {
     const { g, w, h, dpr } = this;
     if (!w || document.hidden) return false;
-    // morph bars toward target
+    // morph bars toward target (0.12 of the way per 60 Hz frame, as before, now per unit of time)
+    const k = 1 - Math.exp(-7.67 * dt);
     let moving = false;
     for (let i = 0; i < BARS; i++) {
       const dv = this.target[i] - this.cur[i];
-      if (Math.abs(dv) > 0.002) { this.cur[i] += dv * 0.12; moving = true; } else this.cur[i] = this.target[i];
+      if (Math.abs(dv) > 0.002) { this.cur[i] += dv * k; moving = true; } else this.cur[i] = this.target[i];
     }
     const dur = this.engine.duration;
     const prog = this.dragging ? this.dragX : dur ? this.engine.currentTime / dur : 0;

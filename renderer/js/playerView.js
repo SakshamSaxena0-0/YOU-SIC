@@ -53,11 +53,18 @@ export class PlayerView {
   // ---------- track ----------
   setTrack(t) {
     const dir = this.lastNext && t === this.lastNext ? 1 : this.lastPrev && t === this.lastPrev && t !== this.lastNext ? -1 : 0;
+    // The entrances restart below (the cover's sheen, the title block, the format line): their classes come off
+    // here and go back on together after one style pass, instead of a forced layout for each of them
+    const img = this.cards.cur.querySelector('.aa-img');
+    const info = $('.pl-info'), meta = $('#plMeta');
+    img.classList.remove('sheen');
+    info.classList.remove('enter-l', 'enter-r', 'enter');
+    meta.classList.remove('flash');
     $('#plTitle').textContent = t.title;
     $('#plArtist').textContent = t.artist || 'Unknown artist';
     $('#plAlbum').textContent = [t.album, t.year || ''].filter(Boolean).join(' • ');
     this._marquee();
-    this.renderMeta();
+    this.renderMeta(false);
     this.renderRating();
     this.wave.setTrack(t);
     this.syncHeader();
@@ -75,12 +82,10 @@ export class PlayerView {
     this._applyColors(url);
     this._setGlow(url);
     this._renderBadge(t);
-    const img = this.cards.cur.querySelector('.aa-img');
-    img.classList.remove('sheen'); void img.offsetWidth; img.classList.add('sheen');
-    // stagger in the text block
-    const info = $('.pl-info');
-    info.classList.remove('enter-l', 'enter-r', 'enter');
-    void info.offsetWidth;
+    // one style pass, then the cover's sheen, the text block's stagger and the format line's flash start together
+    getComputedStyle(info).opacity;
+    img.classList.add('sheen');
+    if (meta.textContent) meta.classList.add('flash');
     info.classList.add(dir > 0 ? 'enter-r' : dir < 0 ? 'enter-l' : 'enter');
     pa.setTitle(`${t.title}${t.artist ? ' — ' + t.artist : ''} · YouSic`);
   }
@@ -114,7 +119,7 @@ export class PlayerView {
       // slide the carousel one card over, then snap back with swapped images
       const target = dir > 0 ? this.cards.next : this.cards.prev;
       this._setImg(target, url);
-      this._springTo(-dir * this._step(w), () => {
+      this._springTo(-dir * this._measure(), () => {
         this._setImg(this.cards.cur, url);
         this._setX(0);
         done();
@@ -129,12 +134,14 @@ export class PlayerView {
     }
   }
 
-  _step() { return (this.cards.cur.offsetWidth || 300) + 28; }
+  // one card's width plus the gap: measured when the layout changes (_measure), not on every frame of a
+  // swipe or a spring (reading it there made each frame lay the page out before drawing it)
+  _step() { return this._stepPx || this._measure(); }
+  _measure() { return (this._stepPx = (this.cards.cur.offsetWidth || 300) + 28); }
 
   _setX(x) {
     this.x = x;
-    const w = $('#aaWrap').clientWidth;
-    const step = this._step(w);
+    const step = this._step();
     for (const [slot, off] of [['prev', -1], ['cur', 0], ['next', 1]]) {
       const pos = off * step + x;
       const d = clamp(Math.abs(pos) / step, 0, 1);
@@ -152,14 +159,18 @@ export class PlayerView {
   // Wide layout: the cover fills the whole middle column, not just the space between the header and the
   // title block that #aaWrap takes up (css: .app.wide .aa-track). Measure how far the column reaches past
   // #aaWrap on each side; its right edge is the side panel's left edge while that panel is open.
+  // All the reads first (three boxes and the card's width), then all the writes, so one pass costs one layout.
+  // Values that haven't changed aren't written again, so a frame where nothing moved restyles nothing.
   _bleed() {
+    this._measure();
     if (this.app.narrow) return;
     const wrap = $('#aaWrap'), w = wrap.getBoundingClientRect(), p = $('#player').getBoundingClientRect();
     const side = $('#side').getBoundingClientRect();
     const right = Math.min(p.right, side.width ? side.left : p.right);
-    const set = (k, v) => wrap.style.setProperty(k, `${Math.max(0, Math.round(v))}px`);
-    set('--bt', w.top - p.top); set('--bb', p.bottom - w.bottom);
-    set('--bl', w.left - p.left); set('--br', right - w.right);
+    const px = (v) => `${Math.max(0, Math.round(v))}px`;
+    const next = { '--bt': px(w.top - p.top), '--bb': px(p.bottom - w.bottom), '--bl': px(w.left - p.left), '--br': px(right - w.right) };
+    const last = this._bleedVals || (this._bleedVals = {});
+    for (const k in next) if (last[k] !== next[k]) { wrap.style.setProperty(k, next[k]); last[k] = next[k]; }
     // the corner keys (css: .pl-corner) sit beside the dock; a column too narrow to give them 160px a side
     // beside a 340px dock lifts them over the cover, just above the title block
     $('#player').classList.toggle('corners-up', right - p.left < 2 * 160 + 340);
@@ -169,22 +180,36 @@ export class PlayerView {
   _bindArt() {
     const wrap = $('#aaWrap');
     this._setX(0);
+    let until = 0, raf = 0;
+    const fit = () => { this._bleed(); this._setX(this.x || 0); };
     // the column round #aaWrap as well: its content stops growing at --cmax, so folding the library can widen
-    // the column without #aaWrap changing size, and the cover's reach (--bl, --br) has to be measured again
-    const refit = new ResizeObserver(() => { this._bleed(); this._setX(this.x || 0); });
+    // the column without #aaWrap changing size, and the cover's reach (--bl, --br) has to be measured again.
+    // (Not while the frame loop below runs: it has already fitted this frame, and doing it again here would lay
+    // the page out a second time before it is drawn.)
+    const refit = new ResizeObserver(() => { if (!raf) fit(); });
     refit.observe(wrap);
     refit.observe($('#player'));
     // and on every frame while the layout moves (a panel sliding in or out, css --pane-t): the player keeps its
     // size while its padding glides and the side panel slides, so neither of the above notices, and the cover
     // and its light have to follow the panel's edge frame by frame
-    let until = 0, raf = 0;
     const follow = () => {
-      this._bleed(); this._setX(this.x || 0);
+      fit();
       raf = performance.now() < until ? requestAnimationFrame(follow) : 0;
     };
-    new MutationObserver(() => { until = performance.now() + 650; if (!raf) raf = requestAnimationFrame(follow); })
-      .observe($('#app'), { attributes: true, attributeFilter: ['class'] });
-    $('#side').addEventListener('transitionend', (e) => { if (e.target.id === 'side') { this._bleed(); this._setX(this.x || 0); } });
+    // Only the classes that move the columns start it. Others change on #app all the time (playing on every
+    // play and pause, no-anim on every resize, fs-ui on every pointer move in full screen) and used to start
+    // 650 ms of laying the page out on every frame for nothing.
+    const LAYOUT = ['wide', 'full', 'nav-min', 'side-on', 'fs-fit'];
+    const app = $('#app');
+    let had = LAYOUT.map((c) => app.classList.contains(c)).join();
+    new MutationObserver(() => {
+      const now = LAYOUT.map((c) => app.classList.contains(c)).join();
+      if (now === had) return;
+      had = now;
+      until = performance.now() + 650;
+      if (!raf) raf = requestAnimationFrame(follow);
+    }).observe(app, { attributes: true, attributeFilter: ['class'] });
+    $('#side').addEventListener('transitionend', (e) => { if (e.target.id === 'side') fit(); });
     let sx, sy, st, axis = null, id = null, lastX, lastT, vx = 0;
     wrap.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || (this.app.visOpen && this.app.narrow) || wrap.classList.contains('lyrics-open') && e.target.closest('.lyrics-scroll')) return;
@@ -414,7 +439,8 @@ export class PlayerView {
 
   refreshColors() { this._applyColors(this.player.track ? coverUrl(this.player.track.cover) : ''); }
 
-  renderMeta() {
+  // flash: restart the line's flash here (setTrack restarts it itself, with the rest of its entrances)
+  renderMeta(flash = true) {
     const t = this.player.track;
     const el = $('#plMeta');
     if (!t) { el.textContent = ''; return; }
@@ -440,6 +466,7 @@ export class PlayerView {
       default: text = t.path;
     }
     el.textContent = text;
+    if (!flash) return;
     el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   }
 

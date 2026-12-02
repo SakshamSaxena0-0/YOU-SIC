@@ -57,10 +57,11 @@ export class FullLight {
       this.draw(true, true);
     };
     if (!url) return done(null);
+    // decode() first: the picture is decoded off the main thread, so drawing its small copy (small()) is a quick
+    // scale, not a full-size decode on the main thread in the middle of the song change's animations
     const im = new Image();
-    im.onload = () => done(im);
-    im.onerror = () => done(null);
     im.src = url;
+    im.decode().then(() => done(im), () => done(null));
   }
 
   // force: draw even at the same size; fresh: a new song, whose light fades in over the old one

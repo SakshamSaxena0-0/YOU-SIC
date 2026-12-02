@@ -60,8 +60,10 @@ input { font: inherit; color: inherit; }
 .no-anim .screen, .app.no-anim .side { transition: none !important; }
 
 /* film grain over everything — the detail that stops flat dark UIs looking "default" */
+/* (the size of the window, no larger: it is still, so the half-window margin it once had to move in was only a
+   layer four times the screen's area to paint and keep, painted again on every resize) */
 .grain {
-  position: fixed; inset: -50%; z-index: 600; pointer-events: none; opacity: 0.03; /* no mix-blend-mode: it would isolate #app and cut every glass element off from the wallpaper */
+  position: fixed; inset: 0; z-index: 600; pointer-events: none; opacity: 0.03; /* no mix-blend-mode: it would isolate #app and cut every glass element off from the wallpaper */
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.4 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
@@ -112,9 +114,12 @@ input { font: inherit; color: inherit; }
 .app:not(.wide) #library { transform: translateY(102%); z-index: 3; box-shadow: 0 -30px 80px rgba(0, 0, 0, 0.6); border-radius: 24px 24px 0 0; }
 .app:not(.wide) #eq { transform: translateX(102%); z-index: 4; }
 .app:not(.wide)[data-screen='library'] #library { transform: none; border-radius: 0; }
-.app:not(.wide)[data-screen='library'] #player { transform: scale(0.93) translateY(-2%); opacity: 0.25; filter: blur(6px); pointer-events: none; }
+/* the player steps back under the sheet: smaller and dimmer. (It was also blurred, and animating a blur over the
+   whole player, glass buttons and all, cost more than everything else in the move put together, for a picture
+   the sheet covers anyway.) */
+.app:not(.wide)[data-screen='library'] #player { transform: scale(0.93) translateY(-2%); opacity: 0.25; pointer-events: none; }
 .app:not(.wide)[data-screen='eq'] #eq { transform: none; }
-.app:not(.wide)[data-screen='eq'] #player { transform: translateX(-22%) scale(0.96); opacity: 0.2; filter: blur(6px); pointer-events: none; }
+.app:not(.wide)[data-screen='eq'] #player { transform: translateX(-22%) scale(0.96); opacity: 0.2; pointer-events: none; }
 
 /* wide: three columns. Left: the library (the equalizer slides over it). Middle: the player, its art on
    top and the controls below. Right: lyrics or the visualization (#side), which can be hidden; the
@@ -326,7 +331,9 @@ input { font: inherit; color: inherit; }
 .aa-card:not([data-slot='cur']) .aa-img { transform: scale(0.9); }
 .aa-img.ph { display: grid; place-items: center; background: radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--accent) 38%, #24242c), #121217 72%); }
 .aa-img.ph .ico { width: 30%; height: 30%; fill: rgba(255, 255, 255, 0.4); filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.5)); }
-.lyrics-open .aa-card, .vis-on .aa-card { opacity: 0.06 !important; filter: blur(10px); }
+/* (no blur: at 6% a blurred cover looks the same as a sharp one, and the blur was a filter over the whole card
+   animated on every opening and closing of the lyrics) */
+.lyrics-open .aa-card, .vis-on .aa-card { opacity: 0.06 !important; }
 
 .swipe-hint {
   position: absolute; left: 50%; bottom: 14px; transform: translate(-50%, 10px); padding: 7px 16px; border-radius: 20px;
@@ -577,7 +584,8 @@ input { font: inherit; color: inherit; }
 /* the playing song's bars, in a corner of its cover */
 .tile-eq { display: none; position: absolute; top: 10px; left: 10px; z-index: 1; width: 30px; height: 30px; border-radius: 8px; overflow: hidden; }
 .tile.track.playing .tile-eq { display: block; }
-@keyframes popIn { from { opacity: 0; transform: translateY(16px) scale(0.97); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+/* (rise and fade only: a blur on each glass tile as it came in made every one of them a filter to redraw per frame) */
+@keyframes popIn { from { opacity: 0; transform: translateY(16px) scale(0.97); } to { opacity: 1; transform: none; } }
 
 .folder-strip { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px; }
 .fchip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 20px; background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); font-size: 12px; font-weight: 600; color: var(--dim); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

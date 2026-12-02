@@ -58,16 +58,23 @@ export function tween(from, to, ms, onUpdate, ease = easeOutCubic, onDone) {
 }
 
 // Critically-damped spring toward a target, used for drag release animations.
+// The physics runs on a fixed 4 ms step whatever the display's rate, so the same flick moves the same way on a
+// 60 Hz and a 144 Hz screen, and a late frame catches up (sub-steps) instead of the motion slowing down there.
+// Its clock starts when it is called, so every frame shows where the spring really is at that moment.
+const SPRING_DT = 1 / 250;
 export function spring(el, { from, to, stiffness = 260, damping = 28, onUpdate, onDone }) {
-  let x = from, v = 0, last = performance.now(), raf;
+  let x = from, v = 0, last = performance.now(), acc = 0, raf;
   const step = (now) => {
-    const dt = Math.min(0.032, (now - last) / 1000);
+    acc += Math.min(0.064, Math.max(0, now - last) / 1000);
     last = now;
-    const f = -stiffness * (x - to) - damping * v;
-    v += f * dt;
-    x += v * dt;
-    onUpdate(x);
+    while (acc >= SPRING_DT) {
+      const f = -stiffness * (x - to) - damping * v;
+      v += f * SPRING_DT;
+      x += v * SPRING_DT;
+      acc -= SPRING_DT;
+    }
     if (Math.abs(x - to) < 0.3 && Math.abs(v) < 0.3) { onUpdate(to); onDone && onDone(); return; }
+    onUpdate(x);
     raf = requestAnimationFrame(step);
   };
   raf = requestAnimationFrame(step);

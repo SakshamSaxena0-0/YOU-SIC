@@ -148,6 +148,9 @@ html .app.wide:not(.full) .side .ly-line.active { color: #fff; font-weight: 600;
 html.seamless .app.wide .amb-full { z-index: 0; background: var(--br-coal); }
 html.seamless.glass-window .app.wide .amb-full { background: var(--br-panel); }
 .amb-full canvas.show { opacity: 0.78; }
+/* the cover's column lets that light through: its own ground (.player, the mood's black) lay over it, so the
+   light showed only beside the library, which ended in a hard line, and the cover sat in a black frame */
+html.seamless .app.wide #player { background: none; }
 /* In the window the colour comes from ONE light: the cover blurred over the whole window (.amb-full). The panels
    are the same dark glass over it and the cover sits in it, so every edge is the same soft fall-off. The lights
    that used to lie in each panel and beside the cover (stretched columns, with a grain over them) are not shown:

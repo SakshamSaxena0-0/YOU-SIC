@@ -1632,3 +1632,14 @@ html.vt-full::view-transition-new(fs-seek), html.vt-full::view-transition-new(fs
    cost the graphics card two more full-screen layers on every frame for almost nothing to see */
 html.vt-full::view-transition-old(root) { display: none; }
 html.vt-full::view-transition-new(root) { animation: none; }
+
+/* ---------- the transport: every key the same small size ---------- */
+/* Shuffle, previous, play/pause, next and repeat are one row of equal circles (the play key keeps its solid
+   fill, so it still reads as the main one), in the player and in full screen's panel, in every theme. The play
+   key's progress ring hugs it just outside, so its slot is no wider than the others. */
+.controls { --ctl: 54px; --ctl-ico: 25px; }
+.fs-panel .controls { --ctl: 46px; --ctl-ico: 22px; }
+:is(#player, #fsPanel) .controls .ctl.lg { width: var(--ctl); height: var(--ctl); }
+:is(#player, #fsPanel) .controls .ctl .ico, :is(#player, #fsPanel) .controls .ctl-play .pp { width: var(--ctl-ico); height: var(--ctl-ico); }
+:is(#player, #fsPanel) .controls .play-wrap { width: var(--ctl); height: var(--ctl); }
+:is(#player, #fsPanel) .controls .play-ring { inset: -5px; width: calc(100% + 10px); height: calc(100% + 10px); }

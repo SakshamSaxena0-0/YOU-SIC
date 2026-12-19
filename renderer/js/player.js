@@ -65,8 +65,8 @@ export class Player extends EventTarget {
     const url = mediaUrl(track.path);
     this.dispatchEvent(new CustomEvent('track', { detail: track }));
     try {
-      if (xfade) this.engine.crossfadeTo(url, this.store.settings.crossfade);
-      else await this.engine.load(url, { play, at });
+      if (xfade) this.engine.crossfadeTo(url, this.store.settings.crossfade, track);
+      else await this.engine.load(url, { play, at, hint: track });
       this.errors = 0;
     } catch (e) {
       console.warn('play failed', e);
@@ -196,7 +196,7 @@ export class Player extends EventTarget {
     }
     if (xf === 0 && remain < 20) {
       const nt = this.peekNext(true);
-      if (nt && nt !== this.track && !e.preloaded) e.preload(mediaUrl(nt.path));
+      if (nt && nt !== this.track && !e.preloaded) e.preload(mediaUrl(nt.path), nt);
     }
     if (Math.floor(e.currentTime) % 5 === 0) this.saveSession();
   }

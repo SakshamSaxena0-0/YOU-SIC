@@ -26,7 +26,29 @@ final class Lyrics {
 
     private static final Pattern OFFSET = Pattern.compile("^\\[offset:\\s*([+-]?\\d+)\\]", Pattern.CASE_INSENSITIVE);
     private static final Pattern TIME = Pattern.compile("\\[(\\d+):(\\d+(?:\\.\\d+)?)\\]");
-    private static final Pattern LRC_HINT = Pattern.compile("\\[\\d+:\\d+");
+    private static final Pattern LRC_HINT = Pattern.compile("[\\[<]\\d+:\\d+");
+    /** karaoke lyrics: a <mm:ss.xx> stamp before every word, a singer mark (v1:, v2:, bg:) before each line */
+    private static final Pattern WORD_STAMP = Pattern.compile("<\\d+:\\d+(?:[.:]\\d+)?>");
+    private static final Pattern VOICE = Pattern.compile("^\\s*(?:v\\d+|bg)\\s*:\\s*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern WORD_LINE = Pattern.compile("^\\s*(?:(?:v\\d+|bg)\\s*:\\s*)?<(\\d+):(\\d+(?:\\.\\d+)?)>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern HEADER = Pattern.compile("^\\s*\\[[a-zA-Z#]+:[^\\]]*\\]\\s*$");
+
+    /** only the words of a line, as main.js cleanLyric */
+    static String clean(String s) {
+        if (s == null) return "";
+        s = WORD_STAMP.matcher(s).replaceAll("");
+        return VOICE.matcher(s).replaceFirst("").replaceAll("\\s{2,}", " ").trim();
+    }
+
+    /** plain lyrics: each line cleaned, the LRC header lines ([ti:..], [ar:..]) dropped */
+    static String cleanText(String txt) {
+        StringBuilder b = new StringBuilder();
+        for (String l : txt.split("\\r?\\n")) {
+            if (HEADER.matcher(l).matches()) continue;
+            b.append(clean(l)).append('\n');
+        }
+        return b.toString().replaceAll("^\\n+|\\n+$", "");
+    }
 
     static JSONObject get(Context ctx, Library lib, String path) throws Exception {
         if (!lib.has(path)) return null;
@@ -40,7 +62,7 @@ final class Lyrics {
             if (txt.startsWith("﻿")) txt = txt.substring(1);
             JSONArray synced = parseLrc(txt);
             return synced.length() > 0 ? new JSONObject().put("synced", synced).put("source", "lrc")
-                    : new JSONObject().put("text", txt).put("source", "txt");
+                    : new JSONObject().put("text", cleanText(txt)).put("source", "txt");
         }
         try (ParcelFileDescriptor pfd = lib.open(path); FileInputStream in = new FileInputStream(pfd.getFileDescriptor())) {
             JSONObject l = TagReader.lyrics(in.getChannel());
@@ -50,6 +72,16 @@ final class Lyrics {
                 JSONArray synced = parseLrc(text);
                 if (synced.length() > 0) return new JSONObject().put("synced", synced).put("source", "tag");
             }
+            JSONArray tagSynced = l.optJSONArray("synced");
+            if (tagSynced != null) {
+                List<Object[]> lines = new ArrayList<>();
+                for (int i = 0; i < tagSynced.length(); i++) {
+                    JSONObject e = tagSynced.getJSONObject(i);
+                    lines.add(new Object[]{e.optDouble("t", 0), clean(e.optString("text", ""))});
+                }
+                return new JSONObject().put("synced", sorted(lines)).put("source", "tag");
+            }
+            if (text != null) l.put("text", cleanText(text));
             return l.put("source", "tag");
         }
     }
@@ -64,10 +96,18 @@ final class Lyrics {
             Matcher m = TIME.matcher(raw);
             List<Double> stamps = new ArrayList<>();
             while (m.find()) stamps.add(Integer.parseInt(m.group(1)) * 60 + Double.parseDouble(m.group(2)) - offset);
+            if (stamps.isEmpty()) {   // a word-stamped line with no [mm:ss] starts when its first word does
+                Matcher w = WORD_LINE.matcher(raw);
+                if (w.find()) stamps.add(Integer.parseInt(w.group(1)) * 60 + Double.parseDouble(w.group(2)) - offset);
+            }
             if (stamps.isEmpty()) continue;
-            String content = raw.replaceAll("\\[[^\\]]*\\]", "").trim();
+            String content = clean(raw.replaceAll("\\[\\d+:\\d+(?:[.:]\\d+)?\\]", ""));
             for (double t : stamps) lines.add(new Object[]{t, content});
         }
+        return sorted(lines);
+    }
+
+    private static JSONArray sorted(List<Object[]> lines) throws JSONException {
         Collections.sort(lines, (a, b) -> Double.compare((Double) a[0], (Double) b[0]));
         JSONArray out = new JSONArray();
         for (Object[] l : lines) out.put(new JSONObject().put("t", l[0]).put("text", l[1]));

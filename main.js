@@ -175,9 +175,23 @@ function parseLyricsTag(common) {
   const first = l[0];
   if (typeof first === 'string') return { text: first };
   if (first.syncText && first.syncText.length) {
-    return { synced: first.syncText.map((s) => ({ t: (s.timestamp || 0) / 1000, text: s.text })) };
+    const synced = first.syncText.map((s) => ({ t: (s.timestamp || 0) / 1000, text: cleanLyric(s.text) }));
+    return { synced: synced.sort((a, b) => a.t - b.t) };
   }
   return first.text ? { text: first.text } : null;
+}
+
+// Karaoke-style lyrics (Apple Music, LRCLIB "enhanced" LRC) carry a <mm:ss.xx> stamp before every word and a
+// singer mark (v1:, v2:, bg:) before each line: only the words are shown, one line at a time.
+const WORD_STAMP = /<\d+:\d+(?:[.:]\d+)?>/g;
+const VOICE = /^\s*(?:v\d+|bg)\s*:\s*/i;
+function cleanLyric(s) {
+  return String(s || '').replace(WORD_STAMP, '').replace(VOICE, '').replace(/\s{2,}/g, ' ').trim();
+}
+// plain lyrics: the same, and the LRC header lines ([ti:..], [ar:..], [by:..]) are dropped
+function cleanText(txt) {
+  return String(txt || '').split(/\r?\n/).filter((l) => !/^\s*\[[a-z#]+:[^\]]*\]\s*$/i.test(l))
+    .map(cleanLyric).join('\n').replace(/^\n+|\n+$/g, '');
 }
 
 async function scanLibrary(force = false) {
@@ -273,9 +287,11 @@ function parseLrc(text) {
   for (const raw of text.split(/\r?\n/)) {
     const off = /^\[offset:\s*([+-]?\d+)\]/i.exec(raw);
     if (off) { offset = Number(off[1]) / 1000; continue; }
-    const tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+    let tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+    // a word-stamped line with no [mm:ss] starts when its first word does
+    if (!tags.length) { const w = /^\s*(?:(?:v\d+|bg)\s*:\s*)?<(\d+):(\d+(?:\.\d+)?)>/i.exec(raw); if (w) tags = [w]; }
     if (!tags.length) continue;
-    const content = raw.replace(/\[[^\]]*\]/g, '').trim();
+    const content = cleanLyric(raw.replace(/\[\d+:\d+(?:[.:]\d+)?\]/g, ''));
     for (const m of tags) lines.push({ t: Number(m[1]) * 60 + Number(m[2]) - offset, text: content });
   }
   lines.sort((a, b) => a.t - b.t);
@@ -289,17 +305,18 @@ async function getLyrics(file) {
     try {
       const txt = await fsp.readFile(base + ext, 'utf8');
       const synced = parseLrc(txt);
-      return synced.length ? { synced, source: 'lrc' } : { text: txt, source: 'txt' };
+      return synced.length ? { synced, source: 'lrc' } : { text: cleanText(txt), source: 'txt' };
     } catch {}
   }
   try {
     const mm = await import('music-metadata');
     const meta = await mm.parseFile(file, { skipCovers: true, duration: false });
     const l = parseLyricsTag(meta.common);
-    if (l && l.text && /\[\d+:\d+/.test(l.text)) {
+    if (l && l.text && /[[<]\d+:\d+/.test(l.text)) {
       const synced = parseLrc(l.text);
       if (synced.length) return { synced, source: 'tag' };
     }
+    if (l && l.text) return { text: cleanText(l.text), source: 'tag' };
     if (l) return { ...l, source: 'tag' };
   } catch {}
   return null;
